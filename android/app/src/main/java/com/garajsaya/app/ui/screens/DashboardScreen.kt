@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,6 +80,7 @@ fun DashboardScreen(vm: AppViewModel, nav: Nav, outer: PaddingValues) {
     val maintenance by vm.maintenance.collectAsStateWithLifecycle()
     val fuel by vm.fuel.collectAsStateWithLifecycle()
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
+    val syncState by vm.syncState.collectAsStateWithLifecycle()
     val byId = remember(vehicles) { vehicles.associateBy { it.id } }
 
     val today = Dates.date(Dates.today())
@@ -142,7 +144,17 @@ fun DashboardScreen(vm: AppViewModel, nav: Nav, outer: PaddingValues) {
         }
 
         val age = backupAge(lastBackup)
-        if (age == null || age > 30) item {
+        if (syncState.needsSignIn) item {
+            Spacer(Modifier.height(12.dp))
+            AppCard(onClick = { nav.go(Routes.SETTINGS) }) {
+                ListRow(
+                    icon = { IconBadge(Icons.Rounded.CloudOff, StatusColors.Warning) },
+                    title = t("Sync Google Drive dijeda", "Google Drive sync paused"),
+                    subtitle = t("Log masuk semula untuk sync dengan peranti lain.", "Sign in again to sync with your other devices.")
+                ) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        if (!syncState.connected && (age == null || age > 30)) item {
             Spacer(Modifier.height(12.dp))
             AppCard(onClick = { nav.go(Routes.SETTINGS) }) {
                 ListRow(

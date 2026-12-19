@@ -32,7 +32,10 @@ class BackupTest {
         db.reminderDao().upsert(Reminder(vehicleId = null, title = "Lesen", date = 20900))
         db.reminderDao().upsert(Reminder(vehicleId = vid, title = "Puspakom", date = 20850, done = true))
 
-        val before = listOf(db.vehicleDao().getAll(), db.maintenanceDao().getAll(), db.fuelDao().getAll(), db.reminderDao().getAll())
+        // updatedAt is restamped on restore (so a restore wins on synced phones); compare everything else
+        suspend fun snapshot() = listOf(db.vehicleDao().getAll().map { it.copy(updatedAt = 0) }, db.maintenanceDao().getAll().map { it.copy(updatedAt = 0) },
+            db.fuelDao().getAll().map { it.copy(updatedAt = 0) }, db.reminderDao().getAll().map { it.copy(updatedAt = 0) })
+        val before = snapshot()
         val (json, summary) = Backup.export(db)
         assertEquals(2, summary.vehicles)
 
@@ -42,7 +45,9 @@ class BackupTest {
         val restored = Backup.import(db, json)
         assertEquals(summary, restored)
 
-        val after = listOf(db.vehicleDao().getAll(), db.maintenanceDao().getAll(), db.fuelDao().getAll(), db.reminderDao().getAll())
+        val after = snapshot()
+        assert(db.vehicleDao().getAll().all { it.updatedAt > 0 })
+        assertEquals(listOf("vehicles"), db.deletionDao().getAll().map { it.kind }) // the replaced "Lain" car
         assertEquals(before.map { it.toSet() }, after.map { it.toSet() })
     }
 

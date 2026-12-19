@@ -129,7 +129,8 @@ const assert = (cond, msg) => { if (!cond) throw new Error('FAILED: ' + msg); co
   await page.goto('http://localhost:8765/#/'); await page.waitForSelector('.hero');
   assert((await text()).includes('Needs Attention') && (await text()).includes('Spending this month'), 'dashboard in English');
   await shot('home_en');
-  await page.goto('http://localhost:8765/#/vehicle/1'); await page.waitForSelector('.dhero');
+  const myviId = await page.evaluate(() => JSON.parse(localStorage.getItem('garajsaya.data.v1')).vehicles.find(v => v.name === 'Myvi Saya').id);
+  await page.goto('http://localhost:8765/#/vehicle/' + myviId); await page.waitForSelector('.dhero');
   assert((await text()).includes('Next Service') && (await text()).includes('1,790 km to go'), 'detail in English');
   await shot('detail_en');
 

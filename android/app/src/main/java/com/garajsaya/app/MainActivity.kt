@@ -19,4 +19,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent { GarajTheme { GarajNavHost() } }
     }
+
+    override fun onStart() {
+        super.onStart()
+        (application as GarajApp).sync.schedule(300) // pick up changes made on other devices
+    }
 }

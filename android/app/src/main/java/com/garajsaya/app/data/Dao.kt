@@ -26,12 +26,15 @@ interface VehicleDao {
     @Query("DELETE FROM vehicles")
     suspend fun deleteAll()
 
-    @Query("UPDATE vehicles SET mileage = :mileage WHERE id = :id AND mileage < :mileage")
-    suspend fun bumpMileage(id: Long, mileage: Int)
+    @Query("UPDATE vehicles SET mileage = :mileage, updatedAt = :now WHERE id = :id AND mileage < :mileage")
+    suspend fun bumpMileage(id: Long, mileage: Int, now: Long)
 }
 
 @Dao
 interface MaintenanceDao {
+    @Query("SELECT id FROM maintenance WHERE vehicleId = :vehicleId")
+    suspend fun idsFor(vehicleId: Long): List<Long>
+
     @Query("SELECT * FROM maintenance")
     suspend fun getAll(): List<MaintenanceRecord>
 
@@ -50,6 +53,9 @@ interface MaintenanceDao {
 
 @Dao
 interface FuelDao {
+    @Query("SELECT id FROM fuel WHERE vehicleId = :vehicleId")
+    suspend fun idsFor(vehicleId: Long): List<Long>
+
     @Query("SELECT * FROM fuel")
     suspend fun getAll(): List<FuelRecord>
 
@@ -68,6 +74,9 @@ interface FuelDao {
 
 @Dao
 interface ReminderDao {
+    @Query("SELECT id FROM reminders WHERE vehicleId = :vehicleId")
+    suspend fun idsFor(vehicleId: Long): List<Long>
+
     @Query("SELECT * FROM reminders ORDER BY done, date")
     fun observeAll(): Flow<List<Reminder>>
 
@@ -82,4 +91,16 @@ interface ReminderDao {
 
     @Delete
     suspend fun delete(r: Reminder)
+}
+
+@Dao
+interface DeletionDao {
+    @Query("SELECT * FROM deletions")
+    suspend fun getAll(): List<Deletion>
+
+    @Upsert
+    suspend fun upsert(d: List<Deletion>)
+
+    @Query("DELETE FROM deletions")
+    suspend fun deleteAll()
 }

@@ -1,0 +1,776 @@
+{
+ "description": "Shared sync merge cases. Both android (SyncVectorsTest) and docs/sync.js (web-tests/sync.test.js) must produce `expected`. Records are compared as [id, updatedAt] (plus name when expectNames). Deletions as [kind, id, deletedAt].",
+ "cases": [
+  {
+   "name": "empty remote keeps local",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      100
+     ]
+    ],
+    "maintenance": [
+     [
+      10,
+      100
+     ]
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   }
+  },
+  {
+   "name": "disjoint records are unioned",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 2,
+      "name": "V",
+      "plateNumber": "P2",
+      "updatedAt": 200
+     }
+    ],
+    "maintenance": [],
+    "fuel": [
+     {
+      "id": 20,
+      "vehicleId": 2,
+      "date": "2026-01-02",
+      "liters": 10.0,
+      "cost": 20.0,
+      "updatedAt": 200
+     }
+    ],
+    "reminders": [
+     {
+      "id": 30,
+      "vehicleId": null,
+      "title": "r",
+      "date": "2026-02-01",
+      "updatedAt": 200
+     }
+    ],
+    "deletions": []
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      100
+     ],
+     [
+      2,
+      200
+     ]
+    ],
+    "maintenance": [
+     [
+      10,
+      100
+     ]
+    ],
+    "fuel": [
+     [
+      20,
+      200
+     ]
+    ],
+    "reminders": [
+     [
+      30,
+      200
+     ]
+    ],
+    "deletions": []
+   }
+  },
+  {
+   "name": "newer local edit wins",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "local",
+      "plateNumber": "P1",
+      "updatedAt": 300
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "remote",
+      "plateNumber": "P1",
+      "updatedAt": 200
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      300,
+      "local"
+     ]
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expectNames": true
+  },
+  {
+   "name": "newer remote edit wins",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "local",
+      "plateNumber": "P1",
+      "updatedAt": 200
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "remote",
+      "plateNumber": "P1",
+      "updatedAt": 300
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      300,
+      "remote"
+     ]
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expectNames": true
+  },
+  {
+   "name": "tie goes to remote",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "local",
+      "plateNumber": "P1",
+      "updatedAt": 300
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "remote",
+      "plateNumber": "P1",
+      "updatedAt": 300
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      300,
+      "remote"
+     ]
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expectNames": true
+  },
+  {
+   "name": "remote deletion removes older local record",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     },
+     {
+      "id": 11,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 11,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "maintenance",
+      "id": 10,
+      "deletedAt": 150
+     }
+    ]
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      100
+     ]
+    ],
+    "maintenance": [
+     [
+      11,
+      100
+     ]
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     [
+      "maintenance",
+      10,
+      150
+     ]
+    ]
+   }
+  },
+  {
+   "name": "edit after deletion keeps the record",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 500
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "maintenance",
+      "id": 10,
+      "deletedAt": 400
+     }
+    ]
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      100
+     ]
+    ],
+    "maintenance": [
+     [
+      10,
+      500
+     ]
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     [
+      "maintenance",
+      10,
+      400
+     ]
+    ]
+   }
+  },
+  {
+   "name": "deleting a vehicle drops its records everywhere",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     },
+     {
+      "id": 2,
+      "name": "V",
+      "plateNumber": "P2",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 1,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     }
+    ],
+    "fuel": [
+     {
+      "id": 20,
+      "vehicleId": 1,
+      "date": "2026-01-02",
+      "liters": 10.0,
+      "cost": 20.0,
+      "updatedAt": 100
+     }
+    ],
+    "reminders": [
+     {
+      "id": 30,
+      "vehicleId": 1,
+      "title": "r",
+      "date": "2026-02-01",
+      "updatedAt": 100
+     },
+     {
+      "id": 31,
+      "vehicleId": null,
+      "title": "r",
+      "date": "2026-02-01",
+      "updatedAt": 100
+     },
+     {
+      "id": 32,
+      "vehicleId": 2,
+      "title": "r",
+      "date": "2026-02-01",
+      "updatedAt": 100
+     }
+    ],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 2,
+      "name": "V",
+      "plateNumber": "P2",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "vehicles",
+      "id": 1,
+      "deletedAt": 200
+     }
+    ]
+   },
+   "expected": {
+    "vehicles": [
+     [
+      2,
+      100
+     ]
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [
+     [
+      31,
+      100
+     ],
+     [
+      32,
+      100
+     ]
+    ],
+    "deletions": [
+     [
+      "vehicles",
+      1,
+      200
+     ]
+    ]
+   }
+  },
+  {
+   "name": "deletions are unioned keeping the latest time",
+   "local": {
+    "vehicles": [],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "fuel",
+      "id": 5,
+      "deletedAt": 100
+     },
+     {
+      "kind": "reminders",
+      "id": 6,
+      "deletedAt": 300
+     }
+    ]
+   },
+   "remote": {
+    "vehicles": [],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "fuel",
+      "id": 5,
+      "deletedAt": 200
+     },
+     {
+      "kind": "vehicles",
+      "id": 7,
+      "deletedAt": 50
+     }
+    ]
+   },
+   "expected": {
+    "vehicles": [],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     [
+      "fuel",
+      5,
+      200
+     ],
+     [
+      "reminders",
+      6,
+      300
+     ],
+     [
+      "vehicles",
+      7,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "large 53-bit ids survive",
+   "local": {
+    "vehicles": [
+     {
+      "id": 9007199254740000,
+      "name": "V",
+      "plateNumber": "P9007199254740000",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 9007199254740001,
+      "vehicleId": 9007199254740000,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 100
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 4503599627370496,
+      "name": "V",
+      "plateNumber": "P4503599627370496",
+      "updatedAt": 100
+     }
+    ],
+    "maintenance": [],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   },
+   "expected": {
+    "vehicles": [
+     [
+      4503599627370496,
+      100
+     ],
+     [
+      9007199254740000,
+      100
+     ]
+    ],
+    "maintenance": [
+     [
+      9007199254740001,
+      100
+     ]
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": []
+   }
+  },
+  {
+   "name": "merge is idempotent (local already equals remote)",
+   "local": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     },
+     {
+      "id": 2,
+      "name": "V",
+      "plateNumber": "P2",
+      "updatedAt": 200
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 2,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 300
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "vehicles",
+      "id": 3,
+      "deletedAt": 50
+     }
+    ]
+   },
+   "remote": {
+    "vehicles": [
+     {
+      "id": 1,
+      "name": "V",
+      "plateNumber": "P1",
+      "updatedAt": 100
+     },
+     {
+      "id": 2,
+      "name": "V",
+      "plateNumber": "P2",
+      "updatedAt": 200
+     }
+    ],
+    "maintenance": [
+     {
+      "id": 10,
+      "vehicleId": 2,
+      "date": "2026-01-01",
+      "category": "SERVICE",
+      "title": "t",
+      "cost": 10.0,
+      "updatedAt": 300
+     }
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     {
+      "kind": "vehicles",
+      "id": 3,
+      "deletedAt": 50
+     }
+    ]
+   },
+   "expected": {
+    "vehicles": [
+     [
+      1,
+      100
+     ],
+     [
+      2,
+      200
+     ]
+    ],
+    "maintenance": [
+     [
+      10,
+      300
+     ]
+    ],
+    "fuel": [],
+    "reminders": [],
+    "deletions": [
+     [
+      "vehicles",
+      3,
+      50
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -25,7 +25,27 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = (app as GarajApp).repository
+    private val garaj = app as GarajApp
+    private val repo = garaj.repository
+    val auth get() = garaj.auth
+    val syncState = garaj.sync.state
+
+    fun syncNow(onDone: (String) -> Unit) = viewModelScope.launch {
+        onDone(if (garaj.sync.syncNow()) t("Sync selesai", "Sync complete")
+        else syncState.value.error?.let { t("Sync gagal: ", "Sync failed: ") + it } ?: t("Perlu log masuk semula", "Sign-in needed"))
+    }
+
+    /** After Google sign-in: find out which account it is, then run the first sync. */
+    fun finishConnect(token: String, onDone: (String) -> Unit) = viewModelScope.launch {
+        val msg = try {
+            val email = garaj.drive.email(token)
+            if (garaj.sync.connect(email)) t("Disambung ke $email", "Connected to $email")
+            else syncState.value.error?.let { t("Sync gagal: ", "Sync failed: ") + it } ?: t("Sync gagal", "Sync failed")
+        } catch (e: Exception) { t("Log masuk Google gagal: ", "Google sign-in failed: ") + (e.message ?: e.toString()) }
+        onDone(msg)
+    }
+
+    fun disconnectSync() = garaj.sync.disconnect()
     private val db = AppDatabase.get(app)
     private val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
 
@@ -57,7 +77,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val text = withContext(Dispatchers.IO) {
                 getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
             }
-            t("Data dipulihkan: ${Backup.import(db, text)}", "Data restored: ${Backup.import(db, text)}")
+            val summary = Backup.import(db, text)
+            garaj.sync.schedule()
+            t("Data dipulihkan: $summary", "Data restored: $summary")
         } catch (e: BackupException) {
             e.message!!
         } catch (e: Exception) {

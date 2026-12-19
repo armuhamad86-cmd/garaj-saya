@@ -17,6 +17,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.activity.result.IntentSenderRequest
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Check
@@ -69,6 +77,7 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val vehicles by vm.vehicles.collectAsStateWithLifecycle()
+    val syncState by vm.syncState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -115,7 +124,7 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
                             val onClick = { I18n.set(context, l) }
                             val label: @Composable () -> Unit = {
                                 if (selected) { Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)) }
-                                Text(l.display)
+                                Text(l.display, maxLines = 1, softWrap = false)
                             }
                             if (selected) Button(onClick, Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium) { label() }
                             else OutlinedButton(onClick, Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium) { label() }
@@ -123,6 +132,9 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
                     }
                 }
             }
+
+            Text(t("Sync Antara Peranti", "Sync Between Devices"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            SyncCard(vm, show)
 
             Text(modifier = Modifier.padding(top = 8.dp), text = t("Sandaran Data", "Data Backup"), style = MaterialTheme.typography.titleMedium)
             AppCard {
@@ -173,7 +185,8 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
                 ListRow(
                     icon = { IconBadge(Icons.Rounded.Info, MaterialTheme.colorScheme.primary) },
                     title = "Garaj Saya ${BuildConfig.VERSION_NAME}",
-                    subtitle = t("Data disimpan dalam telefon ini sahaja · ${vehicles.size} kenderaan", "Data is stored on this phone only · ${vehicles.size} vehicles")
+                    subtitle = if (syncState.connected) t("Disegerakkan dengan Google Drive · ${vehicles.size} kenderaan", "Synced with Google Drive · ${vehicles.size} vehicles")
+                    else t("Data disimpan dalam telefon ini sahaja · ${vehicles.size} kenderaan", "Data is stored on this phone only · ${vehicles.size} vehicles")
                 )
             }
         }
@@ -190,5 +203,95 @@ fun SettingsScreen(vm: AppViewModel, nav: Nav) {
             },
             dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text(t("Batal", "Cancel")) } }
         )
+    }
+}
+
+/** Google Drive sync: connect, status, sync now, disconnect. */
+@Composable
+private fun SyncCard(vm: AppViewModel, show: (String) -> Unit) {
+    val st by vm.syncState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var confirmOff by remember { mutableStateOf(false) }
+    val failed = t("Log masuk Google gagal", "Google sign-in failed")
+    val authLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val token = if (res.resultCode == android.app.Activity.RESULT_OK) runCatching { vm.auth.resultFrom(res.data).accessToken }.getOrNull() else null
+        if (token != null) vm.finishConnect(token, show) else if (res.resultCode == android.app.Activity.RESULT_OK) show(failed)
+    }
+    val signIn: () -> Unit = {
+        scope.launch {
+            try {
+                val r = vm.auth.authorize(st.email)
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) authLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                else r.accessToken?.let { vm.finishConnect(it, show) } ?: show(failed)
+            } catch (e: Exception) { show("$failed: ${e.message ?: e}") }
+        }
+    }
+    AppCard {
+        Column(Modifier.padding(16.dp)) {
+            if (!st.connected) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.CloudSync, MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.size(14.dp))
+                    Text(
+                        t("Log masuk dengan akaun Google yang sama di Android dan iPhone. Data disimpan dalam folder tersembunyi app di Google Drive anda dan disegerakkan secara automatik.",
+                            "Sign in with the same Google account on Android and iPhone. Data is kept in a hidden app folder in your Google Drive and syncs automatically."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Button(signIn, Modifier.fillMaxWidth().height(50.dp).testTag("sync_connect"), shape = MaterialTheme.shapes.medium) {
+                    Icon(Icons.AutoMirrored.Rounded.Login, null); Spacer(Modifier.size(8.dp)); Text(t("Sambung akaun Google", "Connect Google account"))
+                }
+                return@Column
+            }
+            val ok = !st.needsSignIn && st.error == null
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(if (ok) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff, if (ok) StatusColors.Ok else StatusColors.Warning)
+                Spacer(Modifier.size(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(st.email ?: "", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        when {
+                            st.syncing -> t("Sedang sync…", "Syncing…")
+                            st.needsSignIn -> t("Perlu log masuk semula", "Sign-in needed")
+                            st.error != null -> t("Gagal: ", "Failed: ") + st.error
+                            st.lastSync > 0 -> t("Sync terakhir ", "Last synced ") + ago(st.lastSync)
+                            else -> t("Belum sync", "Not synced yet")
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (st.syncing) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (st.needsSignIn) Button(signIn, Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium) {
+                    Icon(Icons.AutoMirrored.Rounded.Login, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(t("Log masuk", "Sign in"))
+                } else Button({ vm.syncNow(show) }, Modifier.weight(1f).height(48.dp).testTag("sync_now"), enabled = !st.syncing, shape = MaterialTheme.shapes.medium) {
+                    Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(t("Sync sekarang", "Sync now"), maxLines = 1)
+                }
+                OutlinedButton({ confirmOff = true }, Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium) {
+                    Icon(Icons.AutoMirrored.Rounded.Logout, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(t("Putuskan", "Disconnect"), maxLines = 1)
+                }
+            }
+        }
+    }
+    if (confirmOff) AlertDialog(
+        onDismissRequest = { confirmOff = false },
+        title = { Text(t("Putuskan sync?", "Disconnect sync?")) },
+        text = { Text(t("Data dalam telefon ini kekal. Data di Google Drive tidak dipadam dan peranti lain masih boleh sync.", "Data on this phone stays. Data in Google Drive is not deleted and your other devices can still sync.")) },
+        confirmButton = { TextButton(onClick = { confirmOff = false; vm.disconnectSync() }) { Text(t("Putuskan", "Disconnect")) } },
+        dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(t("Batal", "Cancel")) } }
+    )
+}
+
+private fun ago(ms: Long): String {
+    val m = (System.currentTimeMillis() - ms) / 60_000
+    return when {
+        m < 1 -> t("baru sahaja", "just now")
+        m < 60 -> t("$m min lalu", "$m min ago")
+        m < 1440 -> t("${m / 60} jam lalu", "${m / 60} h ago")
+        else -> Dates.format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay())
     }
 }

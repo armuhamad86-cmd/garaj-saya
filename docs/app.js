@@ -4,15 +4,36 @@
 
 /* ============================== Storage ============================== */
 const KEY = 'garajsaya.data.v1', SKEY = 'garajsaya.settings.v1';
-const blank = () => ({ vehicles: [], maintenance: [], fuel: [], reminders: [], nextId: 1 });
+const blank = () => ({ vehicles: [], maintenance: [], fuel: [], reminders: [], deletions: [], nextId: 1 });
+const KINDS = ['vehicles', 'maintenance', 'fuel', 'reminders'];
 let db, settings;
 try { db = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch { db = blank(); }
 try { settings = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { settings = {}; }
+if (!db.deletions) db.deletions = [];
 if (!settings.lang) settings.lang = (navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'ms';
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast(t('Gagal menyimpan data', 'Could not save data')); } };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast(t('Gagal menyimpan data', 'Could not save data')); } };
+/* Every change goes through save(): records that changed since the last save get updatedAt = now, records that
+ * disappeared get a deletion tombstone. That is all the sync merge needs, wherever the change was made. */
+let snap = new Map();
+const sig = r => JSON.stringify({ ...r, updatedAt: 0 });
+const snapshot = () => { snap = new Map(); for (const k of KINDS) for (const r of db[k]) snap.set(k + ':' + r.id, { sig: sig(r), upd: r.updatedAt || 0, kind: k, id: r.id }); };
+function stamp() {
+  const now = Date.now(), seen = new Set();
+  for (const k of KINDS) for (const r of db[k]) {
+    const key = k + ':' + r.id, old = snap.get(key); seen.add(key);
+    r.updatedAt = old && old.sig === sig(r) ? (r.updatedAt || old.upd) : now;
+  }
+  for (const [key, o] of snap) if (!seen.has(key)) {
+    db.deletions = db.deletions.filter(d => !(d.kind === o.kind && d.id === o.id));
+    db.deletions.push({ kind: o.kind, id: o.id, deletedAt: now });
+  }
+  snapshot();
+}
+const save = () => { stamp(); persist(); scheduleSync(); };
 const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch {} };
 navigator.storage?.persist?.().catch(() => {});
-const newId = () => db.nextId++;
+snapshot();
+const newId = () => GSync.randomId();
 
 /* ============================== i18n ============================== */
 const t = (ms, en) => settings.lang === 'en' ? en : ms;
@@ -109,6 +130,79 @@ function deleteVehicle(id) {
   for (const k of ['maintenance', 'fuel', 'reminders']) db[k] = db[k].filter(r => r.vehicleId !== id);
   save();
 }
+
+/* ============================== Google Drive sync ============================== */
+const CLIENT_ID = (window.GARAJ_CONFIG || {}).googleClientId || '';
+const sync = () => settings.sync || null;                 // { email, token, exp, fileId, last, reconciled }
+const tokenOk = () => !!(sync()?.token && sync().exp > Date.now());
+const dataOf = d => ({ vehicles: d.vehicles, maintenance: d.maintenance, fuel: d.fuel, reminders: d.reminders, deletions: d.deletions });
+let syncing = false, syncAgain = false, syncTimer = 0, syncError = '';
+function scheduleSync(ms = 2500) { if (!sync() || !tokenOk()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), ms); }
+function applyData(d) { db = { ...d, nextId: db.nextId }; persist(); snapshot(); }
+
+async function syncNow(manual) {
+  if (!sync()) return;
+  if (!tokenOk()) { if (manual) signIn(); else render(); return; }
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; syncError = ''; if (manual) render();
+  const s = sync(), token = s.token;
+  try {
+    let fileId = s.fileId || await GSync.drive.find(token);
+    let remote = { vehicles: [], maintenance: [], fuel: [], reminders: [], deletions: [] };
+    if (fileId) {
+      try { remote = await GSync.drive.download(token, fileId); }
+      catch (e) { if (e instanceof GSync.AuthError) throw e; fileId = await GSync.drive.find(token); if (fileId) remote = await GSync.drive.download(token, fileId); }
+      if (!remote || remote.app !== 'GarajSaya') throw new Error('bad file');
+      if ((remote.format | 0) > 2) throw new Error(t('Data sync daripada versi app yang lebih baharu. Sila kemas kini.', 'Sync data is from a newer app version. Please update.'));
+    }
+    if (!s.reconciled) { stamp(); applyData(GSync.reconcileIds(dataOf(db), remote, GSync.randomId)); }
+    stamp();
+    const merged = GSync.merge(dataOf(db), remote);
+    if (!fileId || !GSync.same(merged, GSync.merge(remote, remote)))
+      fileId = await GSync.drive.upload(token, fileId, { app: 'GarajSaya', format: 2, kind: 'sync', updatedAt: Date.now(), ...merged });
+    stamp();                                    // keep edits made while we were waiting on the network
+    const final = GSync.merge(dataOf(db), merged);
+    if (!GSync.same(final, merged)) syncAgain = true;
+    applyData(final);
+    Object.assign(s, { fileId, last: Date.now(), reconciled: true }); saveSettings();
+    if (manual) toast(t('Sync selesai', 'Sync complete'));
+  } catch (e) {
+    if (e instanceof GSync.AuthError) { s.token = null; s.exp = 0; saveSettings(); syncError = ''; if (manual) signIn(); }
+    else { syncError = navigator.onLine === false ? t('Tiada sambungan internet', 'No internet connection') : (e.message || String(e)); if (manual) toast(t('Sync gagal: ', 'Sync failed: ') + syncError); }
+  } finally {
+    syncing = false;
+    if (!form) render();
+    if (syncAgain) { syncAgain = false; scheduleSync(500); }
+  }
+}
+
+function signIn() {
+  if (!CLIENT_ID) { toast(t('Sync belum dikonfigurasi (tiada Google Client ID).', 'Sync is not configured yet (no Google Client ID).')); return; }
+  const state = GSync.randomId().toString(36);
+  sessionStorage.setItem('garajsaya.oauth', JSON.stringify({ state, back: location.hash || '#/' }));
+  location.assign(GSync.authUrl(CLIENT_ID, location.origin + location.pathname, state, sync()?.email));
+}
+/** Coming back from Google: the token arrives in the URL hash. */
+function handleRedirect() {
+  const r = GSync.parseRedirect(location.hash); if (!r) return;
+  let saved = {}; try { saved = JSON.parse(sessionStorage.getItem('garajsaya.oauth')) || {}; } catch {}
+  sessionStorage.removeItem('garajsaya.oauth');
+  history.replaceState(null, '', location.pathname + location.search + (saved.back || '#/settings'));
+  if (r.error || !r.token || r.state !== saved.state) { if (r.error !== 'access_denied') setTimeout(() => toast(t('Log masuk Google gagal', 'Google sign-in failed')), 300); return; }
+  settings.sync = { ...(settings.sync || {}), token: r.token, exp: Date.now() + (r.expiresIn - 60) * 1000 };
+  saveSettings();
+  GSync.drive.email(r.token).then(email => {
+    const s = sync(); if (s.email && s.email !== email) { s.fileId = null; s.reconciled = false; }
+    s.email = email; saveSettings(); syncNow();
+  }).catch(() => syncNow());
+}
+function signOut() {
+  const tok = sync()?.token;
+  if (tok) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(tok), { method: 'POST' }).catch(() => {});
+  delete settings.sync; saveSettings(); render();
+}
+const ago = ms => { const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? t('baru sahaja', 'just now') : m < 60 ? t(`${m} min lalu`, `${m} min ago`) : m < 1440 ? t(`${Math.round(m / 60)} jam lalu`, `${Math.round(m / 60)} h ago`) : fmtDate(iso(new Date(ms))); };
 
 /* ============================== UI helpers ============================== */
 const I = (name, style = '') => `<span class="i" aria-hidden="true"${style ? ` style="${style}"` : ''}>${name}</span>`;
@@ -209,7 +303,9 @@ function Dashboard() {
     `<button class="iconbtn" data-a="hide-install" aria-label="${t('Tutup', 'Close')}">${I('close')}</button>`)}</div>`;
   if (!vs.length) return h + `<button class="card" style="margin-top:16px" data-a="go" data-v="#/edit-vehicle/0">${empty('directions_car', t('Belum ada kenderaan', 'No vehicles yet'),
     t('Tambah kenderaan pertama anda untuk mula menjejak servis, cukai jalan & insurans.', 'Add your first vehicle to start tracking service, road tax & insurance.'))}</button></main>`;
-  if (age == null || age > 30) h += `<button class="card" style="margin-top:12px" data-a="go" data-v="#/settings">${listrow(badge('cloud_upload', 'var(--warning)'),
+  if (sync() && !tokenOk()) h += `<button class="card" style="margin-top:12px" data-a="sync-login">${listrow(badge('cloud_off', 'var(--warning)'),
+    t('Sync Google Drive dijeda', 'Google Drive sync paused'), t('Log masuk semula untuk sync dengan peranti lain.', 'Sign in again to sync with your other devices.'), I('login', 'color:var(--primary)'))}</button>`;
+  if (!sync() && (age == null || age > 30)) h += `<button class="card" style="margin-top:12px" data-a="go" data-v="#/settings">${listrow(badge('cloud_upload', 'var(--warning)'),
     t('Sandarkan data anda', 'Back up your data'),
     age == null ? t('Belum ada sandaran. Lindungi rekod anda jika telefon hilang atau ditukar.', 'No backup yet. Protect your records in case you lose or change your phone.')
       : t(`Sandaran terakhir ${age} hari lalu.`, `Last backup was ${age} days ago.`), I('chevron_right', 'color:var(--muted)'))}</button>`;
@@ -363,6 +459,7 @@ function Settings() {
     <div class="section" style="padding-top:0"><h2>Bahasa / Language</h2></div>
     <div class="card pad16"><div class="row gap12">${badge('translate', 'var(--secondary)')}<span style="font-size:14px">${t('Pilih bahasa paparan app', 'Choose the app display language')}</span></div>
       <div class="grid2" style="margin-top:12px">${[['ms', 'Bahasa Melayu'], ['en', 'English']].map(([k, l]) => `<button class="btn h48${settings.lang === k ? '' : ' outline'}" data-a="lang" data-v="${k}">${settings.lang === k ? I('check', 'font-size:18px') : ''}${l}</button>`).join('')}</div></div>
+    ${CLIENT_ID ? syncCard() : ''}
     <div class="section"><h2>${t('Sandaran Data', 'Data Backup')}</h2></div>
     <div class="card pad16"><div class="row gap12">${badge('cloud_upload', c)}<div class="grow"><div class="muted" style="font-size:12px;font-weight:500">${t('Sandaran terakhir', 'Last backup')}</div>
       <div style="font-size:14px;font-weight:600">${esc(age == null ? t('Belum pernah dibuat', 'Never') : age === 0 ? t('Hari ini', 'Today') : `${fmtDate(settings.lastBackup)} (${t(`${age} hari lalu`, `${age} days ago`)})`)}</div></div></div>
@@ -376,7 +473,24 @@ function Settings() {
       'Add every expiry date (road tax, insurance, service and reminders) to your iPhone Calendar. Calendar will alert you 7 days and 1 day before each date.')}</p></div>
       <button class="btn h50 outline" style="margin-top:14px" data-a="ics" ${dueCount ? '' : 'disabled'}>${I('calendar_add_on')}${esc(t(`Tambah ${dueCount} tarikh ke Kalendar`, `Add ${dueCount} dates to Calendar`))}</button></div>
     <div class="section"><h2>${t('Tentang', 'About')}</h2></div>
-    <div class="card">${listrow(badge('info', 'var(--primary)'), 'Garaj Saya 1.2.0', t(`Data disimpan dalam telefon ini sahaja · ${db.vehicles.length} kenderaan`, `Data is stored on this phone only · ${db.vehicles.length} vehicles`))}</div></main>`;
+    <div class="card">${listrow(badge('info', 'var(--primary)'), 'Garaj Saya 1.3.0', sync() ? t(`Disegerakkan dengan Google Drive · ${db.vehicles.length} kenderaan`, `Synced with Google Drive · ${db.vehicles.length} vehicles`)
+      : t(`Data disimpan dalam telefon ini sahaja · ${db.vehicles.length} kenderaan`, `Data is stored on this phone only · ${db.vehicles.length} vehicles`))}</div></main>`;
+}
+
+function syncCard() {
+  const s = sync(), head = `<div class="section"><h2>${t('Sync Antara Peranti', 'Sync Between Devices')}</h2></div>`;
+  if (!s) return head + `<div class="card pad16"><div class="row gap12">${badge('cloud_sync', 'var(--primary)')}<p class="muted grow" style="font-size:12px;margin:0">${t(
+    'Log masuk dengan akaun Google yang sama di Android dan iPhone. Data disimpan dalam folder tersembunyi app di Google Drive anda dan disegerakkan secara automatik.',
+    'Sign in with the same Google account on Android and iPhone. Data is kept in a hidden app folder in your Google Drive and syncs automatically.')}</p></div>
+    <button class="btn h50" style="margin-top:14px" data-a="sync-connect">${I('login')}${t('Sambung akaun Google', 'Connect Google account')}</button></div>`;
+  const ok = tokenOk(), color = !ok || syncError ? 'var(--warning)' : 'var(--ok)';
+  const status = syncing ? t('Sedang sync…', 'Syncing…') : !ok ? t('Perlu log masuk semula', 'Sign-in needed') : syncError ? t('Gagal: ', 'Failed: ') + syncError
+    : s.last ? t('Sync terakhir ', 'Last synced ') + ago(s.last) : t('Belum sync', 'Not synced yet');
+  return head + `<div class="card pad16"><div class="row gap12">${badge(ok && !syncError ? 'cloud_done' : 'cloud_off', color)}<div class="grow"><div style="font-size:14px;font-weight:600" id="sync-email">${esc(s.email || t('Akaun Google', 'Google account'))}</div>
+      <div class="muted" style="font-size:12px" id="sync-status">${esc(status)}</div></div></div>
+    <div class="grid2" style="margin-top:14px">${ok ? `<button class="btn h48" data-a="sync-now" ${syncing ? 'disabled' : ''}>${I('sync')}${t('Sync sekarang', 'Sync now')}</button>`
+      : `<button class="btn h48" data-a="sync-login">${I('login')}${t('Log masuk', 'Sign in')}</button>`}
+    <button class="btn h48 outline" data-a="sync-off">${I('logout')}${t('Putuskan', 'Disconnect')}</button></div></div>`;
 }
 
 /* ---------- Forms (state lives in `form`, so re-renders never lose input) ---------- */
@@ -590,6 +704,11 @@ document.addEventListener('click', async e => {
       openDialog({ icon: 'autorenew', title: t(`Perbaharui ${lbl(DUE[v])}`, `Renew ${lbl(DUE[v])}`), okLabel: t('Simpan', 'Save'),
         html: `<p>${esc(t(`Tarikh luput semasa: ${fmtDate(cur)}`, `Current expiry date: ${fmtDate(cur)}`))}</p><div style="margin-top:12px"><label class="field date"><span class="i ico">calendar_month</span><input id="renew-date" type="date" value="${addYears(base, 1)}"><span class="l">${esc(t('Tarikh luput baharu', 'New expiry date'))}</span></label></div>`,
         ok: () => { const d = document.getElementById('renew-date').value; if (d) { veh[key] = d; save(); } } }); break; }
+    case 'sync-connect': case 'sync-login': signIn(); break;
+    case 'sync-now': syncNow(true); break;
+    case 'sync-off': openDialog({ title: t('Putuskan sync?', 'Disconnect sync?'), okLabel: t('Putuskan', 'Disconnect'),
+      text: t('Data dalam telefon ini kekal. Data di Google Drive tidak dipadam dan peranti lain masih boleh sync.', 'Data on this phone stays. Data in Google Drive is not deleted and your other devices can still sync.'),
+      ok: signOut }); break;
     case 'dlg-cancel': closeDialog(); break;
     case 'dlg-ok': { const ok = dialog.ok; ok(); closeDialog(); render(); break; }
     case 'export': {
@@ -626,13 +745,16 @@ document.addEventListener('change', async e => {
     let next; try { next = parseBackup(text); } catch (msg) { toast(String(msg)); return; }
     openDialog({ icon: 'warning', iconColor: 'var(--critical)', title: t('Pulihkan data?', 'Restore data?'), okLabel: t('Pulihkan', 'Restore'), danger: true,
       text: t('Semua data sedia ada dalam app ini akan diganti dengan data daripada fail sandaran. Tindakan ini tidak boleh dibatalkan.', 'All existing data in this app will be replaced with the data from the backup file. This cannot be undone.'),
-      ok: () => { db = next; save(); toast(t('Data dipulihkan: ', 'Data restored: ') + summary(db)); } });
+      ok: () => { const now = Date.now(); for (const k of KINDS) for (const r of next[k]) r.updatedAt = now; db = next; save(); toast(t('Data dipulihkan: ', 'Data restored: ') + summary(db)); } });
   }
 });
 addEventListener('hashchange', render);
-addEventListener('storage', e => { if (e.key === KEY) { try { db = JSON.parse(e.newValue) || blank(); } catch {} render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !form) render(); });
+addEventListener('storage', e => { if (e.key === KEY) { try { db = JSON.parse(e.newValue) || blank(); db.deletions ||= []; } catch {} snapshot(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!form) render(); scheduleSync(300); } });
+addEventListener('online', () => scheduleSync(300));
 
+handleRedirect();
 render();
+scheduleSync(300);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
