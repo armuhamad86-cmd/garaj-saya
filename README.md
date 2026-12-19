@@ -12,6 +12,8 @@ Vehicle management app: service and fuel logs, road tax, insurance and reminders
 Kedua-dua versi guna **format sandaran yang sama** — fail sandaran dari Android boleh dipulihkan di iPhone dan sebaliknya.
 
 ## iPhone
+**https://armuhamad86-cmd.github.io/garaj-saya/** — atau imbas [`garaj-saya-qr.png`](garaj-saya-qr.png) dengan kamera iPhone.
+
 Buka pautan GitHub Pages repositori ini di **Safari**, tekan ikon **Kongsi** → **Add to Home Screen**. App dibuka skrin penuh, berfungsi tanpa internet, dan data disimpan dalam telefon.
 
 ## Android
