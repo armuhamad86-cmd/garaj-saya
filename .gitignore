@@ -1,0 +1,15 @@
+# Android build output & local config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+# Signing secrets — never commit
+*.jks
+*.keystore
+android/keystore.properties
+*.apk
+*.aab
+# Test output
+web-tests/out/
+node_modules/
+.DS_Store
