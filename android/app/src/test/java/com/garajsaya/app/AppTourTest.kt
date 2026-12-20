@@ -40,7 +40,7 @@ class AppTourTest {
             year = 2021, color = "Merah", mileage = 48210, roadTaxExpiry = t + 12, insuranceExpiry = t + 12,
             insuranceCompany = "Takaful", nextServiceDate = t + 40, nextServiceMileage = 50000, accent = 1))
         val city = repo.saveVehicle(Vehicle(name = "City Isteri", plateNumber = "WXY 8812", brand = "Honda", model = "City V",
-            year = 2019, type = VehicleType.CAR.name, mileage = 91500, roadTaxExpiry = t - 3, insuranceExpiry = t + 200, accent = 0))
+            year = 2019, type = VehicleType.CAR.name, color = "Putih", mileage = 91500, roadTaxExpiry = t - 3, insuranceExpiry = t + 200, accent = 8))
         repo.saveVehicle(Vehicle(name = "Y15ZR", plateNumber = "JRT 77", brand = "Yamaha", model = "Y15ZR",
             type = VehicleType.MOTORCYCLE.name, mileage = 22040, roadTaxExpiry = t + 150, insuranceExpiry = t + 150, accent = 2))
         listOf(

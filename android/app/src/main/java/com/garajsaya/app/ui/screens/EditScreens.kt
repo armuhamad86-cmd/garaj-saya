@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,6 +67,8 @@ import com.garajsaya.app.ui.components.FormField
 import com.garajsaya.app.ui.components.icon
 import com.garajsaya.app.ui.theme.Accents
 import com.garajsaya.app.ui.theme.accentBrush
+import com.garajsaya.app.ui.theme.onAccent
+import com.garajsaya.app.ui.theme.accentIsLight
 import com.garajsaya.app.util.Dates
 import java.time.LocalDate
 
@@ -198,18 +201,24 @@ fun VehicleEditScreen(vm: AppViewModel, nav: Nav, id: Long) {
         // Live preview
         Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(accentBrush(accent)).padding(20.dp)) {
             Column {
-                Text(name.ifBlank { t("Nama kenderaan", "Vehicle name") }, color = Color.White, style = MaterialTheme.typography.titleLarge)
-                Text(plate.uppercase().ifBlank { "ABC 1234" }, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleSmall)
+                Text(name.ifBlank { t("Nama kenderaan", "Vehicle name") }, color = onAccent(accent), style = MaterialTheme.typography.titleLarge)
+                Text(plate.uppercase().ifBlank { "ABC 1234" }, color = onAccent(accent).copy(alpha = 0.85f), style = MaterialTheme.typography.titleSmall)
             }
-            Icon(VehicleType.of(type).icon(), null, tint = Color.White.copy(alpha = 0.25f), modifier = Modifier.size(56.dp).align(Alignment.CenterEnd))
+            Icon(VehicleType.of(type).icon(), null, tint = onAccent(accent).copy(alpha = 0.25f), modifier = Modifier.size(56.dp).align(Alignment.CenterEnd))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Accents.indices.forEach { i ->
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(accentBrush(i))
-                        .then(if (i == accent) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
-                        .clickable { accent = i }
-                )
+        Accents.indices.chunked(6).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                row.forEach { i ->
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(accentBrush(i))
+                            .then(
+                                if (i == accent) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape)
+                                else if (accentIsLight(i)) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier
+                            )
+                            .clickable { accent = i }
+                            .testTag("accent_$i")
+                    )
+                }
             }
         }
 

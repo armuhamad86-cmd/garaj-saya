@@ -1,5 +1,5 @@
 // Offline support: serve the app shell from cache, refresh it in the background.
-const CACHE = 'garajsaya-v1.3.1';
+const CACHE = 'garajsaya-v1.3.2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'sync.js', 'config.js', 'manifest.webmanifest',
   'icons/symbols.woff2', 'icons/roboto.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

@@ -73,6 +73,8 @@ import com.garajsaya.app.ui.components.color
 import com.garajsaya.app.ui.components.icon
 import com.garajsaya.app.ui.theme.StatusColors
 import com.garajsaya.app.ui.theme.accentBrush
+import com.garajsaya.app.ui.theme.onAccent
+import com.garajsaya.app.ui.theme.accentIsLight
 import com.garajsaya.app.util.Dates
 import com.garajsaya.app.util.grouped
 import com.garajsaya.app.util.km
@@ -253,22 +255,22 @@ private fun Hero(v: Vehicle) {
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(accentBrush(v.accent)).padding(20.dp)
     ) {
         Column {
-            Plate(v.plateNumber, light = true)
+            Plate(v.plateNumber, light = !accentIsLight(v.accent))
             Spacer(Modifier.height(12.dp))
             Text(
                 listOf(v.brand, v.model).filter { it.isNotBlank() }.joinToString(" ").ifBlank { v.name },
-                color = Color.White, style = MaterialTheme.typography.headlineSmall
+                color = onAccent(v.accent), style = MaterialTheme.typography.headlineSmall
             )
             Text(
                 listOfNotNull(VehicleType.of(v.type).label, v.year?.toString(), v.color.ifBlank { null }).joinToString(" · "),
-                color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium
+                color = onAccent(v.accent).copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(16.dp))
-            Text("Odometer", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-            Text(v.mileage.km(), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Odometer", color = onAccent(v.accent).copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+            Text(v.mileage.km(), color = onAccent(v.accent), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Icon(
-            VehicleType.of(v.type).icon(), null, tint = Color.White.copy(alpha = 0.16f),
+            VehicleType.of(v.type).icon(), null, tint = onAccent(v.accent).copy(alpha = 0.16f),
             modifier = Modifier.size(110.dp).align(Alignment.BottomEnd)
         )
     }

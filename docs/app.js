@@ -68,8 +68,11 @@ function relative(days) {
 
 /* ============================== Theme constants (same as Android) ============================== */
 const ACCENTS = [['#4F46E5', '#0EA5E9'], ['#DB2777', '#F97316'], ['#059669', '#14B8A6'], ['#7C3AED', '#EC4899'],
-  ['#1F2937', '#4B5563'], ['#EA580C', '#EAB308'], ['#0284C7', '#22D3EE'], ['#B91C1C', '#F43F5E']];
-const accent = i => `background:linear-gradient(135deg,${ACCENTS[((i % 8) + 8) % 8].join(',')})`;
+  ['#1F2937', '#4B5563'], ['#EA580C', '#EAB308'], ['#0284C7', '#22D3EE'], ['#B91C1C', '#F43F5E'],
+  ['#FFFFFF', '#E5E7EB'], ['#E5E7EB', '#9CA3AF'], ['#6B7280', '#374151'], ['#111827', '#000000']]; // + white, silver, grey, black
+const accIdx = i => (((i | 0) % ACCENTS.length) + ACCENTS.length) % ACCENTS.length;
+const accentLight = i => accIdx(i) === 8 || accIdx(i) === 9;   // white & silver need dark text
+const accent = i => `background:linear-gradient(135deg,${ACCENTS[accIdx(i)].join(',')})` + (accentLight(i) ? ';--on:#1B1D26;--plate:#111;--plate-ink:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)' : '');
 const statusColor = d => d == null ? 'var(--none)' : d < 0 ? 'var(--overdue)' : d <= 7 ? 'var(--critical)' : d <= 30 ? 'var(--warning)' : 'var(--ok)';
 
 const VTYPES = {
@@ -207,7 +210,7 @@ const ago = ms => { const m = Math.round((Date.now() - ms) / 60000);
 /* ============================== UI helpers ============================== */
 const I = (name, style = '') => `<span class="i" aria-hidden="true"${style ? ` style="${style}"` : ''}>${name}</span>`;
 const badge = (icon, color, cls = '') => `<span class="badge ${cls}" style="background:color-mix(in srgb,${color} 14%,transparent);color:${color}">${I(icon)}</span>`;
-const vavatar = (v, size = 40) => `<span class="badge" style="${accent(v.accent)};width:${size}px;height:${size}px;border-radius:${size / 3}px;color:#fff">${I(vtype(v.type).icon, `font-size:${size * .55}px`)}</span>`;
+const vavatar = (v, size = 40) => `<span class="badge" style="${accent(v.accent)};width:${size}px;height:${size}px;border-radius:${size / 3}px;color:var(--on,#fff)">${I(vtype(v.type).icon, `font-size:${size * .55}px`)}</span>`;
 const statusChip = d => `<span class="chip-status" style="color:${statusColor(d)};background:color-mix(in srgb,${statusColor(d)} 14%,transparent)">${esc(d == null ? t('Tiada data', 'No data') : relative(d))}</span>`;
 const section = (title, action, act) => `<div class="section"><h2>${esc(title)}</h2>${action ? `<button class="textbtn" data-a="${act}">${esc(action)}</button>` : ''}</div>`;
 const listrow = (icon, t1, t2, trailing = '') => `<div class="listrow">${icon}<div class="txt"><div class="t1">${esc(t1)}</div><div class="t2">${esc(t2)}</div></div>${trailing}</div>`;
@@ -473,7 +476,7 @@ function Settings() {
       'Add every expiry date (road tax, insurance, service and reminders) to your iPhone Calendar. Calendar will alert you 7 days and 1 day before each date.')}</p></div>
       <button class="btn h50 outline" style="margin-top:14px" data-a="ics" ${dueCount ? '' : 'disabled'}>${I('calendar_add_on')}${esc(t(`Tambah ${dueCount} tarikh ke Kalendar`, `Add ${dueCount} dates to Calendar`))}</button></div>
     <div class="section"><h2>${t('Tentang', 'About')}</h2></div>
-    <div class="card">${listrow(badge('info', 'var(--primary)'), 'Garaj Saya 1.3.0', sync() ? t(`Disegerakkan dengan Google Drive · ${db.vehicles.length} kenderaan`, `Synced with Google Drive · ${db.vehicles.length} vehicles`)
+    <div class="card">${listrow(badge('info', 'var(--primary)'), 'Garaj Saya 1.3.1', sync() ? t(`Disegerakkan dengan Google Drive · ${db.vehicles.length} kenderaan`, `Synced with Google Drive · ${db.vehicles.length} vehicles`)
       : t(`Data disimpan dalam telefon ini sahaja · ${db.vehicles.length} kenderaan`, `Data is stored on this phone only · ${db.vehicles.length} vehicles`))}</div></main>`;
 }
 
@@ -518,7 +521,7 @@ function EditVehicle(id) {
   form._kind = 'vehicle'; form._id = id;
   const body = `<div class="grad preview" style="${accent(form.accent)}"><span class="i ghost">${vtype(form.type).icon}</span>
       <div style="font-size:22px;font-weight:600" id="pv-name">${esc(form.name || t('Nama kenderaan', 'Vehicle name'))}</div>
-      <div style="font-size:14px;font-weight:600;color:rgba(255,255,255,.85)" id="pv-plate">${esc(form.plateNumber.toUpperCase() || 'ABC 1234')}</div></div>
+      <div style="font-size:14px;font-weight:600;opacity:.85" id="pv-plate">${esc(form.plateNumber.toUpperCase() || 'ABC 1234')}</div></div>
     <div class="accents">${ACCENTS.map((_, i) => `<button class="${i === form.accent ? 'on' : ''}" style="${accent(i)}" data-a="accent" data-v="${i}" aria-label="${i + 1}"></button>`).join('')}</div>
     ${fsec(t('Maklumat Asas', 'Basic Info'), field('name', t('Nama panggilan (cth: Myvi Ayah) *', "Nickname (e.g. Dad's Myvi) *")) + field('plateNumber', t('No. pendaftaran *', 'Registration no. *')) +
       `<div class="flabel">${t('Jenis', 'Type')}</div>` + chips(Object.keys(VTYPES), form.type, 'type', k => lbl(VTYPES[k]), k => VTYPES[k].icon) +

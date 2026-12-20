@@ -68,6 +68,8 @@ import com.garajsaya.app.ui.components.color
 import com.garajsaya.app.ui.components.icon
 import com.garajsaya.app.ui.theme.StatusColors
 import com.garajsaya.app.ui.theme.accentBrush
+import com.garajsaya.app.ui.theme.onAccent
+import com.garajsaya.app.ui.theme.accentIsLight
 import com.garajsaya.app.util.Dates
 import com.garajsaya.app.util.km
 import com.garajsaya.app.util.rm
@@ -288,14 +290,14 @@ private fun MiniVehicleCard(v: Vehicle, onClick: () -> Unit) {
         Column(Modifier.background(accentBrush(v.accent)).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    v.name, color = Color.White, style = MaterialTheme.typography.titleMedium,
+                    v.name, color = onAccent(v.accent), style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                Plate(v.plateNumber, light = true)
+                Plate(v.plateNumber, light = !accentIsLight(v.accent))
             }
             Spacer(Modifier.height(18.dp))
-            Text("Odometer", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-            Text(v.mileage.km(), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("Odometer", color = onAccent(v.accent).copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+            Text(v.mileage.km(), color = onAccent(v.accent), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val days = v.roadTaxExpiry?.let { Dates.daysLeft(it) }
@@ -303,7 +305,7 @@ private fun MiniVehicleCard(v: Vehicle, onClick: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text(
                     t("Cukai jalan: ", "Road tax: ") + (days?.let { Dates.relative(it) } ?: "—"),
-                    color = Color.White, style = MaterialTheme.typography.labelMedium
+                    color = onAccent(v.accent), style = MaterialTheme.typography.labelMedium
                 )
             }
         }

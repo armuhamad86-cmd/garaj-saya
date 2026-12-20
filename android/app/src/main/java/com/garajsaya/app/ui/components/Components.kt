@@ -76,6 +76,8 @@ import com.garajsaya.app.data.VehicleType
 import com.garajsaya.app.ui.theme.PlateStyle
 import com.garajsaya.app.ui.theme.StatusColors
 import com.garajsaya.app.ui.theme.accentBrush
+import com.garajsaya.app.ui.theme.onAccent
+import com.garajsaya.app.ui.theme.accentIsLight
 import com.garajsaya.app.util.Dates
 
 fun VehicleType.icon(): ImageVector = when (this) {
@@ -142,7 +144,7 @@ fun VehicleAvatar(v: Vehicle, size: Dp = 48.dp) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size / 3f)).background(accentBrush(v.accent)),
         contentAlignment = Alignment.Center
-    ) { Icon(VehicleType.of(v.type).icon(), null, tint = Color.White, modifier = Modifier.size(size * 0.55f)) }
+    ) { Icon(VehicleType.of(v.type).icon(), null, tint = onAccent(v.accent), modifier = Modifier.size(size * 0.55f)) }
 }
 
 @Composable

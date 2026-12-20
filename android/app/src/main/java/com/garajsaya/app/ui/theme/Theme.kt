@@ -74,7 +74,16 @@ val Accents: List<List<Color>> = listOf(
     listOf(Color(0xFFEA580C), Color(0xFFEAB308)),
     listOf(Color(0xFF0284C7), Color(0xFF22D3EE)),
     listOf(Color(0xFFB91C1C), Color(0xFFF43F5E)),
+    // Real car colours: white, silver, grey, black
+    listOf(Color(0xFFFFFFFF), Color(0xFFE5E7EB)),
+    listOf(Color(0xFFE5E7EB), Color(0xFF9CA3AF)),
+    listOf(Color(0xFF6B7280), Color(0xFF374151)),
+    listOf(Color(0xFF111827), Color(0xFF000000)),
 )
+
+/** White and silver cards need dark text. */
+fun accentIsLight(index: Int) = index.mod(Accents.size) in 8..9
+fun onAccent(index: Int) = if (accentIsLight(index)) Color(0xFF1B1D26) else Color.White
 
 fun accentBrush(index: Int) = Brush.linearGradient(Accents[index.mod(Accents.size)])
 fun accentColor(index: Int) = Accents[index.mod(Accents.size)][0]

@@ -89,13 +89,13 @@ button.card, a.card { display: block; width: 100%; text-align: left; color: inhe
 .chip-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 .plate { font-weight: 900; letter-spacing: 1.5px; font-size: 14px; padding: 4px 10px; border-radius: 6px; background: #111; color: #fff; text-transform: uppercase; white-space: nowrap; }
-.plate.light { background: #fff; color: #000; }
+.plate.light { background: var(--plate, #fff); color: var(--plate-ink, #000); }
 
 /* ---------- Gradient (hero) cards ---------- */
-.grad { color: #fff; position: relative; overflow: hidden; }
-.grad .ghost { position: absolute; color: rgba(255,255,255,.16); pointer-events: none; }
-.grad .lbl { color: rgba(255,255,255,.7); font-size: 11px; font-weight: 500; }
-.grad .sub { color: rgba(255,255,255,.8); font-size: 14px; }
+.grad { color: var(--on, #fff); position: relative; overflow: hidden; }
+.grad .ghost { position: absolute; color: color-mix(in srgb, currentColor 16%, transparent); pointer-events: none; }
+.grad .lbl { color: color-mix(in srgb, currentColor 70%, transparent); font-size: 11px; font-weight: 500; }
+.grad .sub { color: color-mix(in srgb, currentColor 80%, transparent); font-size: 14px; }
 .hero { border-radius: var(--r-xl); padding: 22px; background: linear-gradient(135deg, #4F46E5, #7C3AED, #0EA5E9); }
 .hero .big { font-size: 28px; font-weight: 700; letter-spacing: -.5px; }
 .hero .ghost { top: 12px; right: 12px; font-size: 110px; color: rgba(255,255,255,.12); }
@@ -109,7 +109,7 @@ button.card, a.card { display: block; width: 100%; text-align: left; color: inhe
 
 .vcard { border-radius: var(--r-xl); background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; display: block; width: 100%; text-align: left; }
 .vcard .top { padding: 18px; }
-.vcard .ghost { right: 14px; bottom: 10px; font-size: 84px; color: rgba(255,255,255,.18); }
+.vcard .ghost { right: 14px; bottom: 10px; font-size: 84px; color: color-mix(in srgb, currentColor 18%, transparent); }
 .vcard .bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; }
 .vcard .bottom .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
 
@@ -196,11 +196,11 @@ button.card, a.card { display: block; width: 100%; text-align: left; color: inhe
 .switch::after { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: .2s; }
 .switch.on { background: var(--primary); border-color: var(--primary); }
 .switch.on::after { left: 24px; top: 2px; width: 24px; height: 24px; background: var(--on-primary); }
-.accents { display: flex; justify-content: space-between; }
+.accents { display: grid; grid-template-columns: repeat(6, 34px); justify-content: space-between; row-gap: 12px; }
 .accents button { width: 34px; height: 34px; border-radius: 50%; }
 .accents button.on { outline: 3px solid var(--ink); outline-offset: -3px; }
 .preview { border-radius: var(--r-xl); padding: 20px; }
-.preview .ghost { right: 20px; top: 50%; transform: translateY(-50%); font-size: 56px; color: rgba(255,255,255,.25); }
+.preview .ghost { right: 20px; top: 50%; transform: translateY(-50%); font-size: 56px; color: color-mix(in srgb, currentColor 25%, transparent); }
 .savebar { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 16px calc(16px + var(--bottom)); background: var(--bg); z-index: 9; }
 .btn { width: 100%; height: 54px; border-radius: var(--r-m); background: var(--primary); color: var(--on-primary); font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .btn:disabled { background: color-mix(in srgb, var(--ink) 12%, transparent); color: color-mix(in srgb, var(--ink) 38%, transparent); }

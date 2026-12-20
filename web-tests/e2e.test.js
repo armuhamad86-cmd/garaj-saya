@@ -66,8 +66,12 @@ const assert = (cond, msg) => { if (!cond) throw new Error('FAILED: ' + msg); co
   const proposed = await page.inputValue('#renew-date');
   await tap('[data-a="dlg-ok"]');
   await page.waitForSelector('.dialog', { state: 'detached' });
-  assert((await page.locator('.tile').first().innerText()).includes('31 Dis ' + (new Date().getFullYear() + 1)), 'renewed road tax date saved and shown');
-  assert(proposed.endsWith('-12-31') && +proposed.slice(0, 4) === new Date().getFullYear() + 1, 'renew proposes +1 year from current expiry: ' + proposed);
+  // Myvi's road tax expires today + 12 days (Android sample data); renewing proposes one year after that
+  const rtx = new Date(); rtx.setDate(rtx.getDate() + 12); rtx.setFullYear(rtx.getFullYear() + 1);
+  const want = `${rtx.getFullYear()}-${String(rtx.getMonth() + 1).padStart(2, "0")}-${String(rtx.getDate()).padStart(2, "0")}`;
+  const shown = new Intl.DateTimeFormat('ms-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(want));
+  assert((await page.locator('.tile').first().innerText()).includes(shown), 'renewed road tax date saved and shown: ' + shown);
+  assert(proposed === want, 'renew proposes +1 year from current expiry: ' + proposed);
 
   await tap('[data-a="dtab"][data-v="1"]'); assert((await text()).includes('RM 2.05/L'), 'fuel tab shows price per litre');
   await tap('[data-a="dtab"][data-v="0"]');
